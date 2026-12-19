@@ -1,0 +1,127 @@
+name: App Banao
+
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "Kaun si site ka app banau?"
+        required: true
+        type: choice
+        options:
+          - CJR Hub
+          - 3D Viewing
+          - Chat
+          - System AI
+          - CJR HUB
+          - World Chat Snap
+          - Make Animation
+          - Artificial Intelligence
+          - Webrtc Project
+          - World Chat
+
+jobs:
+  banao:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Site chuno aur sab theek karo
+        shell: bash
+        run: |
+          case "${{ inputs.site }}" in
+            "CJR Hub")                 URL="https://cjr62061-tech.github.io/" ;;
+            "3D Viewing")              URL="https://cjr62061-tech.github.io/3D-Viewing-/" ;;
+            "Chat")                    URL="https://cjr62061-tech.github.io/Chat/" ;;
+            "System AI")               URL="https://cjr62061-tech.github.io/System-AI/" ;;
+            "CJR HUB")                 URL="https://cjr62061-tech.github.io/CJR-HUB/" ;;
+            "World Chat Snap")         URL="https://cjr62061-tech.github.io/world-chat-with-snap-world-/" ;;
+            "Make Animation")          URL="https://cjr62061-tech.github.io/Make-Animation-/" ;;
+            "Artificial Intelligence") URL="https://cjr62061-tech.github.io/Artificial-intelligence-/" ;;
+            "Webrtc Project")          URL="https://cjr62061-tech.github.io/Webrtc-Project/" ;;
+            "World Chat")              URL="https://cjr62061-tech.github.io/World-Chat/" ;;
+          esac
+          echo "{\"name\":\"${{ inputs.site }}\",\"url\":\"$URL\"}" > desktop/config.json
+          SLUG=$(echo "${{ inputs.site }}" | tr '[:upper:]' '[:lower:]' | tr ' ' '-' | tr -cd 'a-z0-9-')
+          echo "SLUG=$SLUG" >> "$GITHUB_ENV"
+          node -e "
+            const fs=require('fs');
+            const p=JSON.parse(fs.readFileSync('desktop/package.json','utf8'));
+            p.name='$SLUG';
+            p.version=p.version||'1.0.0';
+            p.description='${{ inputs.site }}';
+            p.author='CJR <cjr62061@gmail.com>';
+            p.main='main.js';
+            p.build=p.build||{};
+            p.build.appId='io.github.cjr62061.'+'$SLUG'.replace(/-/g,'');
+            p.build.productName='${{ inputs.site }}';
+            p.build.icon='icon.png';
+            p.build.files=['main.js','config.json','package.json','icon.png'];
+            p.build.win={target:'nsis',icon:'icon.png'};
+            p.build.nsis={oneClick:false,allowToChangeInstallationDirectory:true,createDesktopShortcut:true};
+            p.build.linux={target:['AppImage','deb'],category:'Education',icon:'icon.png',maintainer:'CJR <cjr62061@gmail.com>',executableName:'$SLUG'};
+            fs.writeFileSync('desktop/package.json',JSON.stringify(p,null,2));
+          "
+          cat desktop/package.json
+
+      - name: Icon banao
+        shell: bash
+        run: |
+          curl -fL "https://cjr62061-tech.github.io/icon-512.png" -o desktop/icon.png || true
+          python3 -c "
+          import os
+          ok=False
+          if os.path.exists('desktop/icon.png') and os.path.getsize('desktop/icon.png')>1000:
+              with open('desktop/icon.png','rb') as f:
+                  ok=f.read(8)==bytes([137,80,78,71,13,10,26,10])
+          if not ok:
+              import struct,zlib
+              w=h=512
+              raw=b''.join(b'\x00'+bytes([15,23,42,255])*w for _ in range(h))
+              def chunk(t,d):
+                  c=t+d
+                  return struct.pack('>I',len(d))+c+struct.pack('>I',zlib.crc32(c)&0xffffffff)
+              png=b'\x89PNG\r\n\x1a\n'
+              png+=chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,6,0,0,0))
+              png+=chunk(b'IDAT',zlib.compress(raw))
+              png+=chunk(b'IEND',b'')
+              open('desktop/icon.png','wb').write(png)
+          print('icon taiyar', os.path.getsize('desktop/icon.png'))
+          "
+
+      - name: Linux ke upkaran
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fakeroot dpkg
+
+      - name: App banao
+        working-directory: desktop
+        shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm install --no-audit --no-fund
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            npx electron-builder --win --publish never
+          else
+            npx electron-builder --linux --publish never
+          fi
+          ls -la dist
+
+      - name: Download ke liye rakho
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.site }}-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.AppImage
+            desktop/dist/*.deb
