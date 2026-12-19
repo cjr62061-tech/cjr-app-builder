@@ -1,0 +1,96 @@
+name: Android App Banao
+
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "Kaun si site ka APK banau?"
+        required: true
+        type: choice
+        options:
+          - CJR Hub
+          - 3D Viewing
+          - Chat
+          - System AI
+          - CJR HUB
+          - World Chat Snap
+          - Make Animation
+          - Artificial Intelligence
+          - Webrtc Project
+          - World Chat
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Site chuno
+        shell: bash
+        run: |
+          case "${{ inputs.site }}" in
+            "CJR Hub")                 URL="https://cjr62061-tech.github.io/" ;;
+            "3D Viewing")              URL="https://cjr62061-tech.github.io/3D-Viewing-/" ;;
+            "Chat")                    URL="https://cjr62061-tech.github.io/Chat/" ;;
+            "System AI")               URL="https://cjr62061-tech.github.io/System-AI/" ;;
+            "CJR HUB")                 URL="https://cjr62061-tech.github.io/CJR-HUB/" ;;
+            "World Chat Snap")         URL="https://cjr62061-tech.github.io/world-chat-with-snap-world-/" ;;
+            "Make Animation")          URL="https://cjr62061-tech.github.io/Make-Animation-/" ;;
+            "Artificial Intelligence") URL="https://cjr62061-tech.github.io/Artificial-intelligence-/" ;;
+            "Webrtc Project")          URL="https://cjr62061-tech.github.io/Webrtc-Project/" ;;
+            "World Chat")              URL="https://cjr62061-tech.github.io/World-Chat/" ;;
+          esac
+          echo "URL=$URL" >> "$GITHUB_ENV"
+          SLUG=$(echo "${{ inputs.site }}" | tr '[:upper:]' '[:lower:]' | tr ' ' '-' | tr -cd 'a-z0-9-')
+          echo "SLUG=$SLUG" >> "$GITHUB_ENV"
+
+      - name: Android app ka dhancha banao
+        shell: bash
+        run: |
+          mkdir -p android-app/www
+          cd android-app
+          npm init -y
+          npm install @capacitor/core @capacitor/android @capacitor/cli
+          cat > www/index.html <<'HTML'
+          <!DOCTYPE html>
+          <html lang="hi"><head><meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>CJR</title></head>
+          <body style="background:#0f172a;color:#fff;font-family:sans-serif;text-align:center;padding-top:60px">
+          <h2>Khul raha hai...</h2>
+          </body></html>
+          HTML
+          cat > capacitor.config.json <<JSON
+          {
+            "appId": "io.github.cjr62061.cjr${SLUG//-/}",
+            "appName": "${{ inputs.site }}",
+            "webDir": "www",
+            "server": { "url": "$URL", "cleartext": false }
+          }
+          JSON
+          cat capacitor.config.json
+          npx cap add android
+
+      - name: APK banao
+        shell: bash
+        run: |
+          cd android-app/android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          find . -name "*.apk"
+
+      - name: Download ke liye rakho
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.site }}-android
+          if-no-files-found: error
+          path: android-app/android/app/build/outputs/apk/debug/*.apk
